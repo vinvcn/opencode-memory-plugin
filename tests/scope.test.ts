@@ -26,6 +26,7 @@ let mod: {
   resolveScope: (scope: string | undefined, directory: string) => "personal" | "repo"
 }
 // Real fixture directories created fresh for each run.
+let fixturesRoot: string
 let mainRepo: string
 let linkedWorktree: string
 let plainDir: string
@@ -75,6 +76,7 @@ beforeAll(async () => {
   //   <root>/plain-dir          not a git repo
   //   <root>/bare-repo.git      git init --bare
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-memory-fixtures-"))
+  fixturesRoot = root
   mainRepo = path.join(root, "main-repo")
   linkedWorktree = path.join(root, "linked-worktree")
   plainDir = path.join(root, "plain-dir")
@@ -94,9 +96,18 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
-  // Fixtures live under os.tmpdir(); the OS reclaims them. Explicit cleanup
-  // of git worktrees is unnecessary for correctness of later runs because
-  // every run uses fresh mkdtemp directories.
+  // Remove the linked worktree through git first so the main repo's
+  // administrative worktree records go away with it; then drop both temp
+  // trees (instrumented source copy + fixtures).
+  try {
+    if (linkedWorktree && fs.existsSync(linkedWorktree)) {
+      run("git", ["worktree", "remove", "--force", linkedWorktree], mainRepo)
+    }
+  } catch {
+    /* best-effort; the rm below still clears the files */
+  }
+  fs.rmSync(fixturesRoot, { recursive: true, force: true })
+  fs.rmSync(tmp, { recursive: true, force: true })
 })
 
 describe("repoMemoryRoot", () => {
@@ -119,10 +130,21 @@ describe("repoMemoryRoot", () => {
   })
 
   test("empty directory falls back to cwd", () => {
-    expect(mod.repoMemoryRoot("")).toBe(mod.repoMemoryRoot(process.cwd()))
+    // chdir into a NON-git directory: otherwise both sides of the assertion
+    // would resolve through the same git repo and the test would be vacuously
+    // true (it would pass even if the `|| process.cwd()` fallback were removed).
+    const prev = process.cwd()
+    process.chdir(plainDir)
+    try {
+      expect(mod.repoMemoryRoot("")).toBe(fs.realpathSync(plainDir))
+    } finally {
+      process.chdir(prev)
+    }
   })
 
   test("result is cached per absolute path", () => {
+    // Prime the cache explicitly so this test is self-contained and does not
+    // depend on earlier tests having populated the module-level cache.
     const first = mod.repoMemoryRoot(mainRepo)
     // Remove the .git dir after caching; a cached lookup must not re-run git.
     const renamed = `${mainRepo}-moved`
@@ -186,5 +208,25 @@ describe("resolveScope", () => {
   test("auto scope: any other directory maps to repo", () => {
     expect(mod.resolveScope(undefined, mainRepo)).toBe("repo")
     expect(mod.resolveScope(undefined, plainDir)).toBe("repo")
+  })
+
+  test("auto scope: empty directory falls back to cwd", () => {
+    const prev = process.cwd()
+    process.chdir(plainDir)
+    try {
+      expect(mod.resolveScope(undefined, "")).toBe("repo")
+    } finally {
+      process.chdir(prev)
+    }
+  })
+
+  test("auto scope: empty directory in home maps to personal", () => {
+    const prev = process.cwd()
+    process.chdir(os.homedir())
+    try {
+      expect(mod.resolveScope(undefined, "")).toBe("personal")
+    } finally {
+      process.chdir(prev)
+    }
   })
 })

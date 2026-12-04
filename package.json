@@ -6,6 +6,5 @@
   "description": "Long-term, self-evolving memory for OpenCode agents (single-file plugin)",
   "scripts": {
     "test": "bun test"
-  },
-  "devDependencies": {}
+  }
 }
