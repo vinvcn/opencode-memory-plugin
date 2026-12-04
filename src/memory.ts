@@ -148,7 +148,13 @@ function repoMemoryRoot(directory: string): string {
       ["-C", abs, "rev-parse", "--path-format=absolute", "--git-common-dir"],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1000 },
     ).trim()
-    if (commonDir) root = path.dirname(fs.realpathSync(commonDir))
+    if (commonDir) {
+      // Normal repositories and linked worktrees report <root>/.git as their
+      // common dir; bare repositories report the repository root itself.
+      root = path.basename(commonDir) === ".git"
+        ? path.dirname(fs.realpathSync(commonDir))
+        : fs.realpathSync(commonDir)
+    }
   } catch {
     // Non-Git directories and unavailable Git retain path-scoped memory.
   }

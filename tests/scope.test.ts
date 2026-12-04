@@ -156,12 +156,8 @@ describe("repoMemoryRoot", () => {
     }
   })
 
-  // Documents current behavior at the known boundary: a bare repository's
-  // git common dir IS the bare repo dir itself, so path.dirname() strips
-  // one level too many. This pins existing behavior rather than endorsing it.
-  test("bare repository: documents current parent-directory fallback", () => {
-    const expected = path.dirname(fs.realpathSync(bareRepo))
-    expect(mod.repoMemoryRoot(bareRepo)).toBe(expected)
+  test("bare repository resolves to the repository root itself", () => {
+    expect(mod.repoMemoryRoot(bareRepo)).toBe(fs.realpathSync(bareRepo))
   })
 })
 
