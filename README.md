@@ -102,8 +102,13 @@ src/memory.ts    the whole plugin (hooks + tools + distill contract)
 install.sh       manages the install footprint, idempotent
 uninstall.sh     exact rollback from the manifest
 tests/smoke.md   manual acceptance checklist
+tests/scope.test.ts  unit tests for repo root/slug/scope resolution (bun test)
 DESIGN.md        decisions, threat model, upgrade path (Hindsight)
 ```
+
+Unit tests: `bun test` (needs Bun and git; no other dependencies — the test
+harness stubs the `@opencode/plugin` import and instruments a temp copy of
+the plugin source, so `src/memory.ts` itself is never modified).
 
 ## FAQ
 

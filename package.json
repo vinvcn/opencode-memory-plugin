@@ -1,0 +1,10 @@
+{
+  "name": "opencode-memory-plugin",
+  "private": true,
+  "version": "1.2.0",
+  "type": "module",
+  "description": "Long-term, self-evolving memory for OpenCode agents (single-file plugin)",
+  "scripts": {
+    "test": "bun test"
+  }
+}
