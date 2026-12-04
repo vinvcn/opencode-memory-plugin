@@ -37,6 +37,7 @@ import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
 import crypto from "node:crypto"
+import { execFileSync } from "node:child_process"
 
 const VERSION = "1.2.0"
 const POINTER_FILE = path.join(
@@ -133,8 +134,30 @@ function hhmmss(): string {
 
 // ---------------------------------------------------------------- scope
 
-function slugFor(directory: string): string {
+const repoRootCache = new Map<string, string>()
+
+function repoMemoryRoot(directory: string): string {
   const abs = path.resolve(directory || process.cwd())
+  const hit = repoRootCache.get(abs)
+  if (hit) return hit
+  let root = abs
+  try {
+    // A linked worktree and its main checkout share the same canonical repository memory.
+    const commonDir = execFileSync(
+      "git",
+      ["-C", abs, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 1000 },
+    ).trim()
+    if (commonDir) root = path.dirname(fs.realpathSync(commonDir))
+  } catch {
+    // Non-Git directories and unavailable Git retain path-scoped memory.
+  }
+  repoRootCache.set(abs, root)
+  return root
+}
+
+function slugFor(directory: string): string {
+  const abs = repoMemoryRoot(directory)
   const base =
     path.basename(abs).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") ||
     "workspace"
